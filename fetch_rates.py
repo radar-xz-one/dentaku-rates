@@ -35,7 +35,8 @@ def fawaz_fallback():
 
 
 def crypto():
-    """Crypto rates (units per 1 JPY). Optional: failure here must not fail the whole update."""
+    """Crypto rates (units per 1 JPY). Optional: failure here must not fail the whole update.
+    If all sources fail, carry over the previous file's crypto rates so they do not silently vanish."""
     for url in ("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json",
                 "https://latest.currency-api.pages.dev/v1/currencies/jpy.json"):
         try:
@@ -45,6 +46,16 @@ def crypto():
             return {c: j[c.lower()] for c in CRYPTO if j.get(c.lower())}, ts
         except Exception as e:
             print("CRYPTO FAILED", url, e, file=sys.stderr)
+    # Carry over previous crypto rates rather than dropping them from the feed.
+    try:
+        with open("docs/rates.json", encoding="utf-8") as f:
+            prev = json.load(f)
+        old = {c: prev["rates"][c] for c in CRYPTO if c in prev.get("rates", {})}
+        if old:
+            print("CRYPTO CARRYOVER", len(old), "currencies, ts", prev.get("updated_unix_crypto", 0), file=sys.stderr)
+            return old, int(prev.get("updated_unix_crypto", 0))
+    except Exception as e:
+        print("CRYPTO CARRYOVER FAILED", e, file=sys.stderr)
     return {}, 0
 
 
